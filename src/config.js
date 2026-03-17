@@ -45,6 +45,12 @@ const config = {
   // ── News APIs ──
   newsdataApiKey: process.env.NEWSDATA_API_KEY || '',
 
+  // ── Supabase ──
+  supabase: {
+    url: process.env.SUPABASE_URL || '',
+    key: process.env.SUPABASE_ANON_KEY || '',
+  },
+
   // ── Scheduling ──
   discoveryIntervalHours: parseInt(process.env.DISCOVERY_INTERVAL_HOURS, 10) || 6,
   autoPostEnabled: process.env.AUTO_POST_ENABLED === 'true',
@@ -121,6 +127,8 @@ function updateEnv(updates) {
   config.youtube.clientSecret = process.env.YOUTUBE_CLIENT_SECRET || config.youtube.clientSecret;
   config.youtube.refreshToken = process.env.YOUTUBE_REFRESH_TOKEN || config.youtube.refreshToken;
   config.newsdataApiKey = process.env.NEWSDATA_API_KEY || config.newsdataApiKey;
+  config.supabase.url = process.env.SUPABASE_URL || config.supabase.url;
+  config.supabase.key = process.env.SUPABASE_ANON_KEY || config.supabase.key;
 }
 
 config.updateEnv = updateEnv;

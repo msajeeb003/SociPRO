@@ -1,241 +1,171 @@
 /**
- * SociPRO — Database Module
- * SQLite database via sql.js (pure JavaScript, no native deps).
+ * SociPRO — Database Module (Supabase Vercel Version)
+ * Uses @supabase/supabase-js for Vercel compatibility.
  * Tables: trends, scripts, posts, pipeline_runs
  */
 
-const initSqlJs = require('sql.js');
-const fs = require('fs');
-const path = require('path');
-const config = require('./config');
+const { createClient } = require('@supabase/supabase-js');
 const { v4: uuidv4 } = require('uuid');
+const config = require('./config');
 
-let db;
-let SQL;
+let supabase = null;
 
 /**
- * Initialize the database and create tables if they don't exist.
- * @returns {Promise<Object>} The SQL.js database instance
+ * Initialize the database connection.
+ * @returns {Object} The Supabase client instance
  */
 async function initDatabase() {
-  if (db) return db;
+  if (supabase) return supabase;
 
-  SQL = await initSqlJs();
-
-  // Load existing DB file if it exists, otherwise create new
-  if (fs.existsSync(config.dbPath)) {
-    const buffer = fs.readFileSync(config.dbPath);
-    db = new SQL.Database(buffer);
-  } else {
-    db = new SQL.Database();
+  if (!config.supabase.url || !config.supabase.key) {
+    console.error('[DB] Missing Supabase URL or Anon Key. Database will fail.');
   }
 
-  db.run(`
-    CREATE TABLE IF NOT EXISTS trends (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      source TEXT,
-      url TEXT,
-      snippet TEXT,
-      trend_score INTEGER DEFAULT 0,
-      virality_score REAL DEFAULT 0,
-      dominant_trigger TEXT,
-      discovered_at TEXT DEFAULT (datetime('now')),
-      niche TEXT
-    );
+  supabase = createClient(config.supabase.url, config.supabase.key, {
+    auth: { persistSession: false },
+  });
 
-    CREATE TABLE IF NOT EXISTS scripts (
-      id TEXT PRIMARY KEY,
-      trend_id TEXT,
-      type TEXT CHECK(type IN ('short', 'long')) DEFAULT 'short',
-      hook TEXT,
-      meat TEXT,
-      cta TEXT,
-      caption TEXT,
-      hashtags TEXT,
-      full_json TEXT,
-      estimated_duration INTEGER,
-      tone TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (trend_id) REFERENCES trends(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS posts (
-      id TEXT PRIMARY KEY,
-      script_id TEXT,
-      trend_id TEXT,
-      platform TEXT CHECK(platform IN ('instagram', 'youtube', 'facebook')) NOT NULL,
-      status TEXT CHECK(status IN ('pending', 'scheduled', 'publishing', 'published', 'failed')) DEFAULT 'pending',
-      post_json TEXT,
-      media_path TEXT,
-      platform_post_id TEXT,
-      platform_url TEXT,
-      scheduled_for TEXT,
-      published_at TEXT,
-      error_message TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (script_id) REFERENCES scripts(id),
-      FOREIGN KEY (trend_id) REFERENCES trends(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS pipeline_runs (
-      id TEXT PRIMARY KEY,
-      status TEXT CHECK(status IN ('running', 'completed', 'failed')) DEFAULT 'running',
-      trends_found INTEGER DEFAULT 0,
-      stories_selected INTEGER DEFAULT 0,
-      scripts_generated INTEGER DEFAULT 0,
-      posts_created INTEGER DEFAULT 0,
-      posts_published INTEGER DEFAULT 0,
-      error_message TEXT,
-      started_at TEXT DEFAULT (datetime('now')),
-      completed_at TEXT,
-      duration_ms INTEGER
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status);
-    CREATE INDEX IF NOT EXISTS idx_posts_platform ON posts(platform);
-    CREATE INDEX IF NOT EXISTS idx_runs_status ON pipeline_runs(status);
-  `);
-
-  console.log('[DB] Database initialized at', config.dbPath);
-  return db;
+  console.log('[DB] Supabase client initialized');
+  return supabase;
 }
 
 /**
- * Persist the in-memory database to disk.
+ * No-op function since Supabase is cloud-hosted.
  */
 function saveDatabase() {
-  if (!db) return;
-  const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(config.dbPath, buffer);
+  // Cloud database, no local saving needed.
 }
 
-// ── Helper: convert sql.js result set to array of objects ──
-
-function queryAll(sql, params = []) {
-  const stmt = getDb().prepare(sql);
-  if (params.length) stmt.bind(params);
-
-  const results = [];
-  while (stmt.step()) {
-    results.push(stmt.getAsObject());
+function getDb() {
+  if (!supabase) {
+    throw new Error('Database not initialized. Call initDatabase() first.');
   }
-  stmt.free();
-  return results;
-}
-
-function runSql(sql, params = []) {
-  const db = getDb();
-  db.run(sql, params);
-  saveDatabase();
+  return supabase;
 }
 
 // ── Helper Functions ────────────────────────────────────────
 
-function insertTrend(trend) {
+async function insertTrend(trend) {
   const id = uuidv4();
-  runSql(
-    `INSERT OR REPLACE INTO trends (id, title, source, url, snippet, trend_score, virality_score, dominant_trigger, niche)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, trend.title, trend.source, trend.url, trend.snippet, trend.trendScore || 0, trend.viralityScore || 0, trend.dominantTrigger || '', config.niche]
-  );
+  const db = getDb();
+  await db.from('trends').insert({
+    id,
+    title: trend.title,
+    source: trend.source,
+    url: trend.url,
+    snippet: trend.snippet,
+    trend_score: trend.trendScore || 0,
+    virality_score: trend.viralityScore || 0,
+    dominant_trigger: trend.dominantTrigger || '',
+    niche: config.niche,
+    discovered_at: new Date().toISOString()
+  });
   return id;
 }
 
-function insertScript(script, trendId) {
+async function insertScript(script, trendId) {
   const id = uuidv4();
-  runSql(
-    `INSERT INTO scripts (id, trend_id, type, hook, meat, cta, caption, hashtags, full_json, estimated_duration, tone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id, trendId, script.type || 'short',
-      script.hook || '', JSON.stringify(script.meat || []),
-      script.cta || '', script.caption || '',
-      JSON.stringify(script.hashtags || []),
-      JSON.stringify(script),
-      script.estimatedDuration || 45, script.tone || '',
-    ]
-  );
+  const db = getDb();
+  await db.from('scripts').insert({
+    id,
+    trend_id: trendId,
+    type: script.type || 'short',
+    hook: script.hook || '',
+    meat: JSON.stringify(script.meat || []),
+    cta: script.cta || '',
+    caption: script.caption || '',
+    hashtags: JSON.stringify(script.hashtags || []),
+    full_json: JSON.stringify(script),
+    estimated_duration: script.estimatedDuration || 45,
+    tone: script.tone || '',
+    created_at: new Date().toISOString()
+  });
   return id;
 }
 
-function insertPost(post, scriptId, trendId) {
+async function insertPost(post, scriptId, trendId) {
   const id = uuidv4();
-  runSql(
-    `INSERT INTO posts (id, script_id, trend_id, platform, status, post_json, media_path, scheduled_for)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, scriptId, trendId, post.platform, 'pending', JSON.stringify(post), post.mediaPath || '', post.scheduledFor || '']
-  );
+  const db = getDb();
+  await db.from('posts').insert({
+    id,
+    script_id: scriptId,
+    trend_id: trendId,
+    platform: post.platform,
+    status: 'pending',
+    post_json: JSON.stringify(post),
+    media_path: post.mediaPath || '',
+    scheduled_for: post.scheduledFor || null,
+    created_at: new Date().toISOString()
+  });
   return id;
 }
 
-function updatePostStatus(postId, status, platformData = {}) {
-  runSql(
-    `UPDATE posts SET status = ?, platform_post_id = ?, platform_url = ?, published_at = ?, error_message = ?
-     WHERE id = ?`,
-    [
-      status,
-      platformData.postId || null,
-      platformData.url || null,
-      status === 'published' ? new Date().toISOString() : null,
-      platformData.error || null,
-      postId,
-    ]
-  );
+async function updatePostStatus(postId, status, platformData = {}) {
+  const db = getDb();
+  await db.from('posts').update({
+    status,
+    platform_post_id: platformData.postId || null,
+    platform_url: platformData.url || null,
+    error_message: platformData.error || null,
+    published_at: status === 'published' ? new Date().toISOString() : null,
+  }).eq('id', postId);
 }
 
-function updatePostData(postId, newPostJson) {
-  runSql(
-    `UPDATE posts SET post_json = ? WHERE id = ?`,
-    [JSON.stringify(newPostJson), postId]
-  );
+async function updatePostData(postId, newPostJson) {
+  const db = getDb();
+  await db.from('posts').update({
+    post_json: JSON.stringify(newPostJson)
+  }).eq('id', postId);
 }
 
-function logRunStart() {
+async function logRunStart() {
   const id = uuidv4();
-  runSql(`INSERT INTO pipeline_runs (id, status) VALUES (?, 'running')`, [id]);
+  const db = getDb();
+  await db.from('pipeline_runs').insert({
+    id,
+    status: 'running',
+    started_at: new Date().toISOString()
+  });
   return id;
 }
 
-function logRunComplete(runId, stats, error = null) {
-  runSql(
-    `UPDATE pipeline_runs
-     SET status = ?, trends_found = ?, stories_selected = ?, scripts_generated = ?,
-         posts_created = ?, posts_published = ?, error_message = ?, completed_at = datetime('now'),
-         duration_ms = ?
-     WHERE id = ?`,
-    [
-      error ? 'failed' : 'completed',
-      stats.trendsFound || 0, stats.storiesSelected || 0,
-      stats.scriptsGenerated || 0, stats.postsCreated || 0,
-      stats.postsPublished || 0, error,
-      stats.durationMs || 0, runId,
-    ]
-  );
+async function logRunComplete(runId, stats, error = null) {
+  const db = getDb();
+  await db.from('pipeline_runs').update({
+    status: error ? 'failed' : 'completed',
+    trends_found: stats.trendsFound || 0,
+    stories_selected: stats.storiesSelected || 0,
+    scripts_generated: stats.scriptsGenerated || 0,
+    posts_created: stats.postsCreated || 0,
+    posts_published: stats.postsPublished || 0,
+    error_message: error || null,
+    completed_at: new Date().toISOString(),
+    duration_ms: stats.durationMs || 0
+  }).eq('id', runId);
 }
 
-function getRecentRuns(limit = 20) {
-  return queryAll(`SELECT * FROM pipeline_runs ORDER BY started_at DESC LIMIT ?`, [limit]);
+async function getRecentRuns(limit = 20) {
+  const db = getDb();
+  const { data } = await db.from('pipeline_runs').select('*').order('started_at', { ascending: false }).limit(limit);
+  return data || [];
 }
 
-function getPendingPosts() {
-  return queryAll(`SELECT * FROM posts WHERE status IN ('pending', 'scheduled') ORDER BY created_at DESC`);
+async function getPendingPosts() {
+  const db = getDb();
+  const { data } = await db.from('posts').select('*').in('status', ['pending', 'scheduled']).order('created_at', { ascending: false });
+  return data || [];
 }
 
-function getRecentPosts(limit = 50) {
-  return queryAll(`SELECT * FROM posts ORDER BY created_at DESC LIMIT ?`, [limit]);
+async function getRecentPosts(limit = 50) {
+  const db = getDb();
+  const { data } = await db.from('posts').select('*').order('created_at', { ascending: false }).limit(limit);
+  return data || [];
 }
 
-function getRecentTrends(limit = 30) {
-  return queryAll(`SELECT * FROM trends ORDER BY discovered_at DESC LIMIT ?`, [limit]);
-}
-
-function getDb() {
-  if (!db) {
-    throw new Error('Database not initialized. Call initDatabase() first.');
-  }
-  return db;
+async function getRecentTrends(limit = 30) {
+  const db = getDb();
+  const { data } = await db.from('trends').select('*').order('discovered_at', { ascending: false }).limit(limit);
+  return data || [];
 }
 
 module.exports = {
