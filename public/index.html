@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SociPRO — Autonomous Social Media Agent Dashboard. Monitor trends, pipeline runs, and content publishing.">
+  <title>SociPRO — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header" id="header">
+    <div class="header-left">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <h1 class="logo-text">SociPRO</h1>
+      </div>
+      <span class="badge" id="badge-mode">MOCK</span>
+    </div>
+    <div class="header-right">
+      <div class="niche-tag" id="niche-tag">AI technology</div>
+      <div class="status-indicator" id="status-indicator">
+        <span class="status-dot"></span>
+        <span class="status-text">Online</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+    <!-- System Stats Bar -->
+    <section class="stats-bar" id="system-stats-bar">
+      <div class="stat-card" id="stat-runs">
+        <div class="stat-icon">🚀</div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-runs-value">0</span>
+          <span class="stat-label">Pipeline Runs</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-posts">
+        <div class="stat-icon">📝</div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-posts-value">0</span>
+          <span class="stat-label">Posts Created</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-pending">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-pending-value">0</span>
+          <span class="stat-label">Pending</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-trends">
+        <div class="stat-icon">📈</div>
+        <div class="stat-info">
+          <span class="stat-value" id="stat-trends-value">0</span>
+          <span class="stat-label">Trends Found</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Bar -->
+    <section class="action-bar">
+      <button class="btn btn-primary" id="btn-run-pipeline" onclick="triggerPipelineRun()">
+        <span class="btn-icon">⚡</span>
+        Run Pipeline
+      </button>
+      <button class="btn btn-secondary" id="btn-refresh" onclick="refreshAllData()">
+        <span class="btn-icon">🔄</span>
+        Refresh
+      </button>
+      <button class="btn btn-secondary" id="btn-settings" onclick="openSettingsModal()">
+        <span class="btn-icon">⚙️</span>
+        API Settings
+      </button>
+      <div class="action-status" id="action-status"></div>
+    </section>
+
+    <!-- Content Grid -->
+    <div class="content-grid">
+      <!-- Pipeline Runs -->
+      <section class="card card-runs" id="card-runs">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon">🚀</span>
+            Pipeline Runs
+          </h2>
+          <span class="card-badge" id="runs-count">0</span>
+        </div>
+        <div class="card-body" id="runs-list">
+          <div class="empty-state">
+            <span class="empty-icon">🔌</span>
+            <p>No pipeline runs yet</p>
+            <p class="empty-hint">Click "Run Pipeline" to start</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Posts Tabs -->
+      <section class="card card-posts" id="card-posts">
+        <div class="card-header border-bottom-0">
+          <h2 class="card-title">
+            <span class="card-title-icon">📋</span>
+            Platform Posts
+          </h2>
+          <span class="card-badge" id="posts-count">0</span>
+        </div>
+        
+        <!-- Tab Navigation -->
+        <div class="tab-nav">
+          <button class="tab-btn active" onclick="switchPostsTab('pending')" id="tab-btn-pending">Queue <span class="tab-count" id="count-pending">0</span></button>
+          <button class="tab-btn" onclick="switchPostsTab('published')" id="tab-btn-published">Published <span class="tab-count" id="count-published">0</span></button>
+          <button class="tab-btn" onclick="switchPostsTab('failed')" id="tab-btn-failed">Failed <span class="tab-count" id="count-failed">0</span></button>
+        </div>
+
+        <div class="card-body">
+          <!-- Pending Pane -->
+          <div class="tab-pane active" id="pane-pending">
+            <div class="empty-state">
+              <span class="empty-icon">📭</span>
+              <p>No posts in queue</p>
+              <p class="empty-hint">Run the pipeline to generate content</p>
+            </div>
+          </div>
+          
+          <!-- Published Pane -->
+          <div class="tab-pane" id="pane-published">
+            <div class="empty-state">
+              <span class="empty-icon">✨</span>
+              <p>No published posts yet</p>
+              <p class="empty-hint">Enable Auto-Post in Settings</p>
+            </div>
+          </div>
+
+          <!-- Failed Pane -->
+          <div class="tab-pane" id="pane-failed">
+            <div class="empty-state">
+              <span class="empty-icon">⚠️</span>
+              <p>No failed posts</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Trend Feed -->
+      <section class="card card-trends" id="card-trends">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon">🔥</span>
+            Trending Topics
+          </h2>
+          <span class="card-badge" id="trends-count">0</span>
+        </div>
+        <div class="card-body" id="trends-list">
+          <div class="empty-state">
+            <span class="empty-icon">🌐</span>
+            <p>No trends discovered</p>
+            <p class="empty-hint">Trends appear after a pipeline run</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Platform Viewpoint -->
+      <section class="card card-viewpoint" id="card-viewpoint">
+        <div class="card-header border-bottom-0">
+          <h2 class="card-title">
+            <span class="card-title-icon">👁️</span>
+            Platform Viewpoint
+          </h2>
+        </div>
+        
+        <div class="tab-nav">
+          <button class="tab-btn active" onclick="switchViewpointTab('vp-facebook')" id="tab-btn-vp-facebook">Facebook</button>
+          <button class="tab-btn" onclick="switchViewpointTab('vp-instagram')" id="tab-btn-vp-instagram">Instagram</button>
+          <button class="tab-btn" onclick="switchViewpointTab('vp-youtube')" id="tab-btn-vp-youtube">YouTube</button>
+        </div>
+
+        <div class="card-body viewpoint-body">
+          <div class="tab-pane active" id="pane-vp-facebook">
+            <div class="browser-mockup">
+              <div class="browser-header">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <div class="browser-url">facebook.com/yourpage</div>
+              </div>
+              <div class="browser-content">
+                <div class="empty-state">
+                  <span class="empty-icon">📱</span>
+                  <p>Facebook Page View</p>
+                  <a href="https://facebook.com" target="_blank" class="btn btn-secondary btn-sm mt-3">Open in New Tab</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-pane" id="pane-vp-instagram">
+            <div class="browser-mockup">
+              <div class="browser-header">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <div class="browser-url">instagram.com/yourpage</div>
+              </div>
+              <div class="browser-content">
+                <div class="empty-state">
+                  <span class="empty-icon">📸</span>
+                  <p>Instagram Profile View</p>
+                  <a href="https://instagram.com" target="_blank" class="btn btn-secondary btn-sm mt-3">Open in New Tab</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-pane" id="pane-vp-youtube">
+            <div class="browser-mockup">
+              <div class="browser-header">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <div class="browser-url">youtube.com/@yourchannel</div>
+              </div>
+              <div class="browser-content">
+                <div class="empty-state">
+                  <span class="empty-icon">▶️</span>
+                  <p>YouTube Channel View</p>
+                  <a href="https://youtube.com" target="_blank" class="btn btn-secondary btn-sm mt-3">Open in New Tab</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span>SociPRO v1.0 — Autonomous Social Media Agent</span>
+    <span id="footer-timestamp"></span>
+  </footer>
+
+  <!-- Settings Modal Overlay -->
+  <div class="overlay" id="settings-overlay" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ Platform Settings</h2>
+        <button class="btn-close" onclick="closeSettingsModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="settings-form">
+          <!-- General -->
+          <div class="form-group-title">General</div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>Niche</label>
+              <input type="text" id="setting-niche" placeholder="e.g. AI technology">
+            </div>
+            <div class="form-col">
+              <label>Operating Mode</label>
+              <select id="setting-mode">
+                <option value="mock">MOCK (Safe Testing)</option>
+                <option value="live">LIVE (Real API Posting)</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-col">
+              <label>Auto-Post Enabled</label>
+              <select id="setting-autopost">
+                <option value="true">Yes (Direct upload to socials)</option>
+                <option value="false">No (Generate and queue only)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- AI & Data APIs -->
+          <div class="form-group-title">AI & Data APIs</div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>Google Gemini API Key</label>
+              <input type="password" id="setting-gemini" placeholder="AI Script Writer">
+            </div>
+            <div class="form-col">
+              <label>NewsData.io API Key</label>
+              <input type="password" id="setting-newsdata" placeholder="Trend Discovery">
+            </div>
+          </div>
+
+          <!-- Social Platform APIs -->
+          <div class="form-group-title">Meta (Facebook & Instagram)</div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>Meta Access Token</label>
+              <input type="password" id="setting-meta-token" placeholder="Long-lived page token">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>Facebook Page ID</label>
+              <input type="text" id="setting-fb-page" placeholder="Page ID">
+            </div>
+            <div class="form-col">
+              <label>IG Business Account ID</label>
+              <input type="text" id="setting-ig-biz" placeholder="Instagram ID">
+            </div>
+          </div>
+
+          <!-- YouTube APIs -->
+          <div class="form-group-title">YouTube API</div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>API Key</label>
+              <input type="password" id="setting-yt-key" placeholder="YouTube Data API v3 Key">
+            </div>
+            <div class="form-col">
+              <label>Client ID</label>
+              <input type="text" id="setting-yt-client-id" placeholder="OAuth Client ID">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-col">
+              <label>Client Secret</label>
+              <input type="password" id="setting-yt-client-secret" placeholder="OAuth Client Secret">
+            </div>
+            <div class="form-col">
+              <label>Refresh Token</label>
+              <input type="password" id="setting-yt-refresh" placeholder="OAuth Refresh Token">
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <span class="save-status" id="settings-save-status"></span>
+        <button class="btn btn-secondary" onclick="closeSettingsModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Save Configuration</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview & Edit Modal Overlay -->
+  <div class="overlay" id="preview-overlay" style="display: none;">
+    <div class="modal preview-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="preview-modal-title">👁️ Preview & Edit Post</h2>
+        <button class="btn-close" onclick="closePreviewModal()">×</button>
+      </div>
+      
+      <!-- Tabs for Preview vs Edit -->
+      <div class="tab-nav" style="border-bottom: 1px solid var(--border-color); padding: 16px 24px 0;">
+        <button class="tab-btn active" onclick="switchPreviewTab('preview')" id="tab-btn-modal-preview">Preview</button>
+        <button class="tab-btn" onclick="switchPreviewTab('edit')" id="tab-btn-modal-edit">Edit Content</button>
+      </div>
+
+      <div class="modal-body" style="padding: 0; background: var(--bg-secondary);">
+        <!-- Preview Tab -->
+        <div class="tab-pane active" id="pane-modal-preview" style="padding: 24px; display: flex; justify-content: center;">
+          <div class="social-preview-frame" id="social-preview-frame">
+            <!-- Dynamic Content -->
+          </div>
+        </div>
+
+        <!-- Edit Tab -->
+        <div class="tab-pane" id="pane-modal-edit" style="padding: 24px;">
+          <form id="edit-post-form">
+            <input type="hidden" id="edit-post-id">
+            <div class="form-group-title" style="margin-top: 0">Post Content</div>
+            
+            <div class="form-row">
+              <div class="form-col">
+                <label>Story / Video Title</label>
+                <input type="text" id="edit-post-title" placeholder="Title">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-col">
+                <label>Caption / Hook</label>
+                <textarea id="edit-post-caption" rows="4" style="width: 100%; padding: 10px 14px; background: rgba(0, 0, 0, 0.02); border: 1px solid var(--border-color); border-radius: var(--radius-md); font-family: var(--font-family); color: var(--text-primary); resize: vertical;"></textarea>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-col">
+                <label>Hashtags (comma separated)</label>
+                <input type="text" id="edit-post-hashtags" placeholder="#tag1, #tag2">
+              </div>
+            </div>
+            
+            <div class="form-row">
+              <div class="form-col">
+                <label>Video Script (Meat)</label>
+                <textarea id="edit-post-script" rows="6" style="width: 100%; padding: 10px 14px; background: rgba(0, 0, 0, 0.02); border: 1px solid var(--border-color); border-radius: var(--radius-md); font-family: var(--font-family); color: var(--text-primary); resize: vertical;"></textarea>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <span class="save-status" id="preview-save-status"></span>
+        <button class="btn btn-secondary" onclick="closePreviewModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="savePostEdit()" id="btn-save-edit">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pipeline Running Overlay -->
+  <div class="overlay" id="pipeline-overlay" style="display: none;">
+    <div class="overlay-content">
+      <div class="spinner"></div>
+      <h3>Pipeline Running</h3>
+      <p id="overlay-status">Discovering trends...</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
