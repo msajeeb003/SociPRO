@@ -16,6 +16,19 @@ const app = express();
 
 // ── Middleware ──
 app.use(express.json());
+
+// In Vercel, we must ensure db is initialized before handling requests
+app.use(async (req, res, next) => {
+  if (process.env.VERCEL && req.path.startsWith('/api')) {
+    try {
+      await db.initDatabase();
+    } catch (err) {
+      console.error('[API] DB init error:', err);
+    }
+  }
+  next();
+});
+
 app.use(express.static(path.resolve(__dirname, '..', 'public')));
 
 // ── API Routes ──────────────────────────────────────────────
@@ -249,6 +262,8 @@ async function start() {
   });
 }
 
-start();
+if (!process.env.VERCEL) {
+  start();
+}
 
 module.exports = app;
