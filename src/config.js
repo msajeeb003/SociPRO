@@ -8,6 +8,8 @@ const fs = require('fs');
 const envPath = path.resolve(__dirname, '..', '.env');
 require('dotenv').config({ path: envPath });
 
+const baseDir = process.env.VERCEL ? '/tmp' : path.resolve(__dirname, '..');
+
 const config = {
   // ── General ──
   niche: process.env.NICHE || 'AI technology',
@@ -15,12 +17,12 @@ const config = {
   mode: process.env.MODE || 'mock', // 'live' or 'mock'
 
   // ── Paths ──
-  outputDir: path.resolve(__dirname, '..', 'output'),
-  imagesDir: path.resolve(__dirname, '..', 'output', 'images'),
-  videosDir: path.resolve(__dirname, '..', 'output', 'videos'),
-  postsDir: path.resolve(__dirname, '..', 'output', 'posts'),
-  runsDir: path.resolve(__dirname, '..', 'output', 'runs'),
-  dbPath: path.resolve(__dirname, '..', 'socipro.db'),
+  outputDir: path.resolve(baseDir, 'output'),
+  imagesDir: path.resolve(baseDir, 'output', 'images'),
+  videosDir: path.resolve(baseDir, 'output', 'videos'),
+  postsDir: path.resolve(baseDir, 'output', 'posts'),
+  runsDir: path.resolve(baseDir, 'output', 'runs'),
+  dbPath: path.resolve(baseDir, 'socipro.db'),
 
   // ── AI ──
   geminiApiKey: process.env.GEMINI_API_KEY || '',
@@ -63,7 +65,11 @@ function ensureDirectories() {
   const dirs = [config.outputDir, config.imagesDir, config.videosDir, config.postsDir, config.runsDir];
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+      } catch (err) {
+        console.warn(`[Config] Failed to create directory ${dir}: ${err.message}`);
+      }
     }
   }
 }
@@ -96,7 +102,11 @@ function updateEnv(updates) {
     process.env[key] = value;
   }
 
-  fs.writeFileSync(envPath, envContent.trim() + '\n', 'utf8');
+  try {
+    fs.writeFileSync(envPath, envContent.trim() + '\n', 'utf8');
+  } catch (err) {
+    console.warn('[Config] Could not persist .env (expected in serverless):', err.message);
+  }
 
   // Reload necessary dynamic config properties
   config.niche = process.env.NICHE || config.niche;
